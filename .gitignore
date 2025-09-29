@@ -1,0 +1,97 @@
+# ============================
+# Django / Python
+# ============================
+*.py[cod]
+__pycache__/
+*.so
+*.pyo
+*.pyd
+
+# Fichiers de migration compilés (facultatif, selon votre politique)
+# Gardez les fichiers .py mais ignorez les fichiers de cache
+*/migrations/__pycache__/
+# -> ⚠️ Ne PAS ignorer les fichiers de migrations .py si vous travaillez en équipe
+
+# ============================
+# Environnements virtuels
+# ============================
+venv/
+.env/
+env/
+.venv/
+ENV/
+*.env
+
+# ============================
+# Bases de données / médias
+# ============================
+db.sqlite3
+db.sqlite3-journal
+media/
+uploads/
+staticfiles/
+static/
+*.log
+
+# ============================
+# Config & secrets
+# ============================
+*.secret
+*.key
+*.pem
+*.crt
+
+# Fichiers d’environnement
+.env.local
+.env.*.local
+
+# ============================
+# IDE / Éditeurs
+# ============================
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# ============================
+# Systèmes d’exploitation
+# ============================
+.DS_Store
+Thumbs.db
+
+# ============================
+# Docker / Compose
+# ============================
+*.pid
+*.seed
+*.pid.lock
+*.swp
+*.swm
+*.swo
+*.swl
+docker-compose.override.yml
+*.log
+*.tmp
+
+# ============================
+# Node (si vous avez un front intégré)
+# ============================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ============================
+# Tests / couverture
+# ============================
+.coverage
+.tox/
+.pytest_cache/
+htmlcov/
+.coverage.*
+
+# ============================
+# Autres
+# ============================
+*.bak
+*.old

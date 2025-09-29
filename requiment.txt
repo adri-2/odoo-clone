@@ -1,0 +1,41 @@
+# Django core
+Django
+
+# Database
+psycopg2
+psycopg2-binary # PostgreSQL driver
+
+# Django REST Framework
+djangorestframework
+djangorestframework-simplejwt # JWT authentication
+
+# Pagination, filtering, and search
+django-filter
+drf-yasg  # Swagger/OpenAPI documentation
+
+# CORS and security
+django-cors-headers
+#djangorestframework-camel-case # optional, if you want camelCase JSON
+
+# File handling & uploads
+#django-storages  # S3 / cloud storage
+#Pillow  # Images, scanned prescriptions
+
+# Authentication & permissions
+#django-allauth # optional, social login
+#django-guardian # object-level permissions
+
+# Asynchronous tasks & email
+#celery
+#redis
+# Environment management
+python-decouple # .env settings
+python-dotenv
+# Utilities
+#django-extensions # shell_plus, graph_models
+#drf-spectacular  # alternative OpenAPI schema generation
+#django-phonenumber-field[phonenumberslite] # phone validation
+
+# Optional for analytics
+#pandas#numpy
+#matplotlib
