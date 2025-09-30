@@ -2,7 +2,6 @@ import uuid
 from django.db import models
 from django.utils import timezone
 from django.db.models import Q
-from django.contrib.auth.models import AbstractUser
 
 """
 models.py - Module de base avec héritage et mixins avancés
@@ -180,7 +179,7 @@ class AuditMixin(models.Model):
             self.audit_trail += f"\n{entry}"
         else:
             self.audit_trail = entry
-
+# a supprimer ou pas
 class VersioningMixin(models.Model):
     """
     Mixin pour le versioning d'enregistrements.
@@ -226,6 +225,7 @@ class VersioningMixin(models.Model):
         
         return new_version
 
+# a supprimer ou pas
 class PharmacySpecificMixin(models.Model):
     """
     Mixin pour les fonctionnalités spécifiques aux pharmacies.
@@ -333,7 +333,7 @@ class CompanyRelatedModel(BaseModel):
             models.Index(fields=['company']),
         ]
 
-class NamedModel(CompanyRelatedModel):
+class NamedModel(BaseModel):
     """
     Modèle de base abstrait pour les entités nommées.
     
@@ -341,7 +341,7 @@ class NamedModel(CompanyRelatedModel):
     - Champ nom standardisé
     - Méthode __str__ automatique
     - Manager avec recherche par nom
-    - Contraintes d'unicité par entreprise
+    - Pas de lien automatique avec fournisseurs
     """
     name = models.CharField(
         max_length=128,
@@ -365,13 +365,7 @@ class NamedModel(CompanyRelatedModel):
 # CONCRETE MODELS
 # =========================
 
-class Company(BaseModel):
-    """
-    Société/Pharmacie (entité racine multi-tenant).
-    
-    Représente une pharmacie ou une chaîne de pharmacies.
-    Toutes les autres entités sont liées à une Company.
-    """
+
 class Company(BaseModel):
     """
     Entreprise Fournisseur/Fabricant.
@@ -411,7 +405,7 @@ class Company(BaseModel):
             ('laboratory', 'Laboratoire')
         ],
         help_text="Type d'entreprise fournisseur"
-    )
+    )# cree une table
     regulatory_body = models.CharField(
         max_length=64, 
         blank=True, 
@@ -434,6 +428,18 @@ class Company(BaseModel):
         blank=True,
         null=True,
         help_text="Conditions de paiement (ex: 30 jours)"
+    )
+    website = models.URLField(
+        max_length=128,
+        blank=True,
+        null=True,
+        help_text="Site web du pays"
+    )
+    etiquette = models.CharField(
+        max_length=64,
+        blank=True,
+        null=True,
+        help_text="Étiquette ou slogan du pays"
     )
 
     class Meta:
@@ -460,7 +466,7 @@ class Group(BaseModel):
         blank=True, 
         null=True,
         help_text="Catégorie du groupe (ex: pharmacie, administration)"
-    )
+    )# cree une table
     implied_ids = models.ManyToManyField(
         'self', 
         blank=True, 
@@ -526,7 +532,7 @@ class User(BaseModel, TrackingMixin):
             ('admin', 'Administrateur')
         ],
         help_text="Rôle principal dans la pharmacie"
-    )
+    ) # cree une table
     pharmacist_license = models.CharField(
         max_length=64, 
         blank=True, 
@@ -561,6 +567,7 @@ class User(BaseModel, TrackingMixin):
         """Vérifie si l'utilisateur peut dispenser des substances contrôlées."""
         return self.is_pharmacist() and self.is_active
 
+#  a appliquer a user et company plus tard
 class Country(BaseModel):
     """
     Pays pour la gestion des adresses internationales.
@@ -573,6 +580,7 @@ class Country(BaseModel):
         max_length=8,
         help_text="Code ISO du pays"
     )
+    
 
     class Meta:
         db_table = "res_country"

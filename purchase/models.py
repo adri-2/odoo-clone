@@ -3,7 +3,7 @@ from django.db import models
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from partner.models import Partner
-from base.models import Company, User, CompanyRelatedModel, NamedModel
+from base.models import Company, User, BaseModel, NamedModel
 from products.models import Product, UoM
 
 """
@@ -21,14 +21,13 @@ Modèles Django pour une solution SaaS de gestion de pharmacie :
 # PURCHASE / ACHATS
 # =========================
 
-class PurchaseOrder(models.Model):
+class PurchaseOrder(BaseModel):
     """
     Commande d'achat de médicaments.
     """
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     name = models.CharField(max_length=128)
-    partner = models.ForeignKey(Partner, on_delete=models.CASCADE, related_name='purchase_orders')
-    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='purchase_orders')
+    supplier = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='purchase_orders')
     date_order = models.DateTimeField()
     state = models.CharField(max_length=32)
     origin = models.CharField(max_length=128, blank=True, null=True)
@@ -43,7 +42,7 @@ class PurchaseOrder(models.Model):
         db_table = "purchase_order"
         verbose_name = "Commande achat"
 
-class PurchaseOrderLine(models.Model):
+class PurchaseOrderLine(BaseModel):
     """
     Ligne de commande d'achat.
     """
@@ -58,9 +57,6 @@ class PurchaseOrderLine(models.Model):
     expiration_date = models.DateField(blank=True, null=True)
     cold_chain_required = models.BooleanField(default=False)
     supplier_note = models.TextField(blank=True, null=True)
-    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='purchase_order_lines')
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         db_table = "purchase_order_line"

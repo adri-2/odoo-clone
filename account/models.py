@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 
 from partner.models import Partner
 from base.models import (
-    Company, User, CompanyRelatedModel, NamedModel, 
+    Company, User, BaseModel, NamedModel, 
     TrackingMixin, AuditMixin, PharmacySpecificMixin
 )
 from products.models import Product
@@ -86,7 +86,7 @@ class AccountMoveManager(models.Manager):
 # ACCOUNTING / INVOICING MODELS
 # =========================
 
-class AccountMove(CompanyRelatedModel, TrackingMixin, AuditMixin, PharmacySpecificMixin):
+class AccountMove(BaseModel, TrackingMixin, AuditMixin, PharmacySpecificMixin):
     """
     Mouvement comptable (facture, avoir, etc.) avec tracking complet.
     
@@ -286,7 +286,7 @@ class AccountMove(CompanyRelatedModel, TrackingMixin, AuditMixin, PharmacySpecif
         if self.is_prescription_required() and not self.prescription_ref:
             raise ValidationError("Une prescription est requise pour cette facture")
 
-class AccountMoveLine(CompanyRelatedModel, TrackingMixin, AuditMixin):
+class AccountMoveLine(BaseModel, TrackingMixin, AuditMixin):
     """
     Ligne de mouvement comptable avec détails produit et traçabilité.
     

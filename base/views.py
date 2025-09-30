@@ -24,7 +24,7 @@ from django.contrib import messages
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 
-from base.models import CompanyRelatedModel
+from base.models import BaseModel
 from base.signals import set_current_user
 
 # =========================
@@ -42,30 +42,14 @@ class CompanyMixin:
     
     def get_queryset(self):
         """
-        Filtre automatiquement par entreprise de l'utilisateur.
+        Retourne le queryset de base - plus de filtrage automatique par company.
         """
-        queryset = super().get_queryset()
-        
-        # Vérifier si le modèle est lié à une entreprise
-        if issubclass(self.model, CompanyRelatedModel):
-            if hasattr(self.request.user, 'company'):
-                queryset = queryset.filter(company=self.request.user.company)
-            else:
-                # Si l'utilisateur n'a pas d'entreprise, retourner vide
-                queryset = queryset.none()
-        
-        return queryset
+        return super().get_queryset()
     
     def form_valid(self, form):
         """
-        Assigne automatiquement l'entreprise lors de la création.
+        Validation du formulaire simplifiée.
         """
-        if hasattr(form.instance, 'company') and not form.instance.company:
-            if hasattr(self.request.user, 'company'):
-                form.instance.company = self.request.user.company
-            else:
-                raise PermissionDenied("Utilisateur sans entreprise assignée")
-        
         # Définir l'utilisateur actuel pour les signaux
         set_current_user(self.request.user)
         

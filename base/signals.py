@@ -16,7 +16,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 
 # Import des modèles qui utilisent les mixins
-from base.models import CompanyRelatedModel, TrackingMixin, AuditMixin, VersioningMixin
+from base.models import TrackingMixin, AuditMixin, VersioningMixin
 from products.models import ProductTemplate, Product
 
 import threading
