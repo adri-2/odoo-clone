@@ -1,4 +1,3 @@
-import uuid
 from django.db import models
 from django.utils import timezone
 from django.core.exceptions import ValidationError
@@ -11,7 +10,6 @@ from base.models import (
     TrackingMixin,
     AuditMixin,
     PharmacySpecificMixin,
-    VersioningMixin,
 )
 from pharmacy_saas.partner.models import Partner
 from products.models import Product, UoM
@@ -161,11 +159,29 @@ class Warehouse(NamedModel, TrackingMixin, PharmacySpecificMixin):
     - Capacités de stockage réfrigéré
     - Contrôles d'accès pour substances contrôlées
     - Certification et conformité réglementaire
+    - Relation claire avec l'entreprise propriétaire/gestionnaire
     """
 
     code = models.CharField(max_length=16, help_text="Code court de l'entrepôt")
+    owner_partner = models.ForeignKey(
+        Partner,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_packages",
+    )
     address = models.TextField(
         blank=True, null=True, help_text="Adresse physique de l'entrepôt"
+    )
+
+    # Relation avec Company (propriétaire/gestionnaire)
+    owner = models.ForeignKey(
+        Company,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="owned_warehouses",
+        help_text="Entreprise propriétaire/gestionnaire de l'entrepôt",
     )
 
     # Spécialisations pharmaceutiques
@@ -210,6 +226,16 @@ class Warehouse(NamedModel, TrackingMixin, PharmacySpecificMixin):
     def requires_special_handling(self):
         """Vérifie si l'entrepôt nécessite une gestion spéciale."""
         return self.controlled_access or self.security_level != "standard"
+
+    def get_owner_info(self):
+        """Retourne les informations du propriétaire."""
+        if self.owner:
+            return {
+                "name": self.owner.name,
+                "type": self.owner.company_type,
+                "license": self.owner.supplier_license,
+            }
+        return None
 
 
 class Location(NamedModel, TrackingMixin, PharmacySpecificMixin):
@@ -524,7 +550,7 @@ class StockMove(BaseModel, TrackingMixin, AuditMixin):
         max_digits=12, decimal_places=3, help_text="Quantité déplacée"
     )
     product_uom = models.ForeignKey(
-        "products.UoM", on_delete=models.CASCADE, help_text="Unité de mesure"
+        UoM, on_delete=models.CASCADE, help_text="Unité de mesure"
     )
 
     # Dates et statuts
@@ -733,7 +759,7 @@ class InventoryAdjustment(BaseModel, TrackingMixin, AuditMixin):
             ("error", "Erreur administrative"),
         ],
         help_text="Raison de l'ajustement",
-    )  # cree une table
+    )
     description = models.TextField(
         blank=True, null=True, help_text="Description détaillée"
     )
@@ -757,503 +783,58 @@ class InventoryAdjustment(BaseModel, TrackingMixin, AuditMixin):
         verbose_name = "Ajustement d'inventaire"
         verbose_name_plural = "Ajustements d'inventaire"
 
-    parent = models.ForeignKey(
-        "self",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="children",
+
+# =========================
+# RELATION COMPANY/WAREHOUSE CLARIFIÉE
+# =========================
+
+
+class WarehouseOwnership(BaseModel):
+    """
+    Relation entre Company (fournisseur) et Warehouse (entrepôt).
+
+    Définit qui possède/gère quel entrepôt :
+    - Pharmacie propriétaire de ses entrepôts
+    - Fournisseurs gérant leurs propres entrepôts
+    - Partenariats logistiques (stockage chez tiers)
+    """
+
+    warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.CASCADE,
+        related_name="ownerships",
+        help_text="Entrepôt concerné",
     )
-    storage_condition = models.CharField(
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="warehouse_ownerships",
+        help_text="Entreprise propriétaire/gestionnaire",
+    )
+    ownership_type = models.CharField(
         max_length=32,
         choices=[
-            ("normal", "Normal"),
-            ("froid", "Froid"),
-            ("congelation", "Congélation"),
-            ("ambient", "Ambiant"),
-            ("dry", "Sec"),
+            ("owner", "Propriétaire"),
+            ("manager", "Gestionnaire"),
+            ("partner", "Partenaire logistique"),
+            ("subcontractor", "Sous-traitant"),
         ],
-        default="normal",
+        default="owner",
+        help_text="Type de relation",
     )
-    restricted_access = models.BooleanField(default=False)
-    # company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name='locations')
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="locations"
+    start_date = models.DateField(
+        default=timezone.now, help_text="Date de début de la relation"
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    end_date = models.DateField(
+        blank=True, null=True, help_text="Date de fin (si temporaire)"
+    )
+    is_active = models.BooleanField(default=True, help_text="Relation active")
 
     class Meta:
-        db_table = "stock_location"
-        verbose_name = "Emplacement"
+        db_table = "stock_warehouse_ownership"
+        verbose_name = "Propriété d'entrepôt"
+        verbose_name_plural = "Propriétés d'entrepôts"
+        unique_together = ["warehouse", "company", "ownership_type"]
 
     def __str__(self):
-        return self.name
-
-
-class ProductionLot(models.Model):
-    """
-    Lot ou numéro de série pour la traçabilité.
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=64)
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="lots")
-    manufacturing_date = models.DateField(blank=True, null=True)
-    expiration_date = models.DateField(blank=True, null=True)
-    recall_flag = models.BooleanField(default=False)
-    supplier_lot_ref = models.CharField(max_length=64, blank=True, null=True)
-    received_on = models.DateField(blank=True, null=True)
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="production_lots"
-    )  # analyse pour change le nom en fourniseur
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="locations"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_production_lot"
-        verbose_name = "Lot/Numéro de série"
-
-    def __str__(self):
-        return f"{self.name} ({self.product})"
-
-
-class QuantPackage(models.Model):
-    """
-    Colis/paquet de stock.
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=64)
-    is_sealed = models.BooleanField(default=False)
-    owner_partner = models.ForeignKey(
-        Partner,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="owned_packages",
-    )
-    # analyse
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="quant_packages"
-    )
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="quant_packages"
-    )
-    # --end
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_quant_package"
-        verbose_name = "Colis/Paquet"
-
-    def __str__(self):
-        return self.name
-
-
-class Quant(models.Model):
-    """
-    Quantité de produit à un emplacement donné (stock réel).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    product = models.ForeignKey(
-        Product, on_delete=models.CASCADE, related_name="quants"
-    )
-    location = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="quants"
-    )
-    lot = models.ForeignKey(
-        ProductionLot,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="quants",
-    )
-    package = models.ForeignKey(
-        QuantPackage,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="quants",
-    )
-    quantity = models.DecimalField(max_digits=12, decimal_places=2)
-    reserved_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    incoming_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    outgoing_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
-    expiration_date = models.DateField(blank=True, null=True)
-    alert_threshold = models.DecimalField(
-        max_digits=12, decimal_places=2, blank=True, null=True
-    )
-    last_updated = models.DateTimeField(auto_now=True)
-    # ---start
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="quants"
-    )
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="quants"
-    )
-    # --end
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    @property
-    def is_expired(self):
-        if self.expiration_date:
-            return timezone.now().date() > self.expiration_date
-        return False
-
-    class Meta:
-        db_table = "stock_quant"
-        verbose_name = "Quantité stock"
-
-
-class Move(models.Model):
-    """
-    Mouvement de stock (entrée, sortie, transfert...).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=128)
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="moves")
-    product_uom = models.ForeignKey(UoM, on_delete=models.CASCADE, related_name="moves")
-    product_qty = models.DecimalField(max_digits=12, decimal_places=2)
-    location = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="moves_src"
-    )
-    location_dest = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="moves_dest"
-    )
-    lot = models.ForeignKey(
-        ProductionLot,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="moves",
-    )
-    picking = models.ForeignKey(
-        "Picking",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="moves",
-    )
-    state = models.CharField(
-        max_length=32,
-        choices=[
-            ("draft", "Brouillon"),
-            ("waiting", "En attente"),
-            ("confirmed", "Confirmé"),
-            ("assigned", "Assigné"),
-            ("done", "Terminé"),
-            ("cancelled", "Annulé"),
-        ],
-        default="draft",
-        help_text="État du mouvement de stock",
-    )
-    date_expected = models.DateTimeField()
-    date_done = models.DateTimeField(blank=True, null=True)
-    reason = models.CharField(max_length=32, blank=True, null=True)
-    prescription_ref = models.CharField(max_length=64, blank=True, null=True)
-    # ---start
-    company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="moves")
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="moves"
-    )
-    # ---end
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_move"
-        verbose_name = "Mouvement stock"
-
-
-# ------------------------------------------- revoir l'analyse si MVP=true -------------------------------------------#
-# - anlyser pour voir s'il faut remplace company par entrepo / suprime les 2 au garder les 2
-# --------------------------------------------------------------------------------------------------------------------#
-class PickingType(models.Model):
-    """
-    Type d'opération de picking (entrée, sortie, interne...).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=64)
-    code = models.CharField(max_length=32)
-    default_location_src = models.ForeignKey(
-        Location,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="default_src_pickings",
-    )
-    default_location_dest = models.ForeignKey(
-        Location,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="default_dest_pickings",
-    )
-    # --start
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="picking_types"
-    )
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="locations"
-    )
-    # --end
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_picking_type"
-        verbose_name = "Type picking"
-
-
-class Picking(models.Model):
-    """
-    Opération de picking (réception, livraison, transfert...).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=128)
-
-    origin = models.CharField(max_length=128, blank=True, null=True)  # -----
-    partner = models.ForeignKey(
-        Partner,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="pickings",
-    )
-    picking_type = models.ForeignKey(
-        PickingType, on_delete=models.CASCADE, related_name="pickings"
-    )
-    move_lines_count = models.IntegerField(default=0)
-    state = models.CharField(
-        max_length=32,
-        choices=[
-            ("draft", "Brouillon"),
-            ("waiting", "En attente"),
-            ("confirmed", "Confirmé"),
-            ("assigned", "Assigné"),
-            ("done", "Terminé"),
-            ("cancelled", "Annulé"),
-        ],
-        default="draft",
-        help_text="État du mouvement picking",
-    )
-    scheduled_date = models.DateTimeField()
-    done_date = models.DateTimeField(blank=True, null=True)
-    supplier_invoice = models.ForeignKey(
-        "AccountMove",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="pickings",
-    )
-    patient_order_ref = models.CharField(max_length=128, blank=True, null=True)
-    # --start
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="pickings"
-    )
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="locations"
-    )
-    # --end
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_picking"
-        verbose_name = "Picking"
-
-
-class MoveLine(models.Model):
-    """
-    Ligne de mouvement de stock (détail par lot, colis...).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    move = models.ForeignKey(Move, on_delete=models.CASCADE, related_name="move_lines")
-    product = models.ForeignKey(
-        Product, on_delete=models.CASCADE, related_name="move_lines"
-    )
-    lot = models.ForeignKey(
-        ProductionLot,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="move_lines",
-    )
-    package = models.ForeignKey(
-        QuantPackage,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="move_lines",
-    )
-    qty_done = models.DecimalField(max_digits=12, decimal_places=2)
-    result_package = models.ForeignKey(
-        QuantPackage,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="result_move_lines",
-    )
-    owner = models.ForeignKey(
-        Partner,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="owned_move_lines",
-    )
-    location = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="move_lines_src"
-    )
-    location_dest = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="move_lines_dest"
-    )
-    # ----
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="move_lines"
-    )
-    warehouse = models.ForeignKey(
-        Warehouse, on_delete=models.CASCADE, related_name="locations"
-    )
-
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_move_line"
-        verbose_name = "Ligne mouvement stock"
-
-
-class Scrap(models.Model):
-    """
-    Mise au rebut (périmé, rappel, cassé...).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    product = models.ForeignKey(
-        Product, on_delete=models.CASCADE, related_name="scraps"
-    )
-    location = models.ForeignKey(
-        Location, on_delete=models.CASCADE, related_name="scraps"
-    )
-    lot = models.ForeignKey(
-        ProductionLot,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="scraps",
-    )
-    quantity = models.DecimalField(max_digits=12, decimal_places=2)
-    scrap_reason = models.CharField(max_length=32)
-    disposed_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, blank=True, related_name="scraps"
-    )
-    date = models.DateTimeField(default=timezone.now)
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="scraps"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_scrap"
-        verbose_name = "Mise au rebut"
-
-
-class Inventory(models.Model):
-    """
-    Inventaire de stock.
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    name = models.CharField(max_length=128)
-    location = models.ForeignKey(
-        Location,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="inventories",
-    )
-    inventory_type = models.CharField(
-        max_length=32,
-        choices=[
-            ("full", "Complet"),
-            ("partial", "Partiel"),
-            ("controlled_substances", "Substances contrôlées"),
-        ],
-    )
-    performed_by = models.ForeignKey(
-        User,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="inventories",
-    )
-    date_start = models.DateTimeField()
-    date_end = models.DateTimeField(blank=True, null=True)
-    state = models.CharField(
-        max_length=32,
-        choices=[
-            ("draft", "Brouillon"),
-            ("waiting", "En attente"),
-            ("confirmed", "Confirmé"),
-            ("assigned", "Assigné"),
-            ("done", "Terminé"),
-            ("cancelled", "Annulé"),
-        ],
-        default="draft",
-        help_text="État de l'inventaire",
-    )
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="inventories"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_inventory"
-        verbose_name = "Inventaire"
-
-
-class InventoryLine(models.Model):
-    """
-    Ligne d'inventaire (par produit/lot).
-    """
-
-    uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-    inventory = models.ForeignKey(
-        Inventory, on_delete=models.CASCADE, related_name="lines"
-    )
-    product = models.ForeignKey(
-        Product, on_delete=models.CASCADE, related_name="inventory_lines"
-    )
-    lot = models.ForeignKey(
-        ProductionLot,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="inventory_lines",
-    )
-    theoretical_qty = models.DecimalField(max_digits=12, decimal_places=2)
-    counted_qty = models.DecimalField(max_digits=12, decimal_places=2)
-    difference = models.DecimalField(max_digits=12, decimal_places=2)
-    note = models.TextField(blank=True, null=True)
-    company = models.ForeignKey(
-        Company, on_delete=models.CASCADE, related_name="inventory_lines"
-    )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "stock_inventory_line"
-        verbose_name = "Ligne inventaire"
+        return f"{self.company.name} ({self.ownership_type}) → {self.warehouse.name}"
