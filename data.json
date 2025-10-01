@@ -1,0 +1,637 @@
+{
+  "produits": [
+    {
+      "template": [
+        "id (PK)",
+        "name",
+        "default_code",
+        "description",
+        "list_price",
+        "standard_price",
+        "categ_id (FK product.category.id)",
+        "uom_id (FK product.uom.id)",
+        "uom_po_id (FK product.uom.id)",
+        "brand_id (FK product.brand.id)",
+        "sale_ok (bool)",
+        "purchase_ok (bool)",
+        "active (bool)",
+        "tracking (selection: none/lots/serial)",
+        "pharmacy_drug_type (char)  -- e.g. 'médicament', 'dispositif médical'",
+        "controlled_substance (bool)  -- substance réglementée",
+        "default_storage_conditions (char)  -- 'réfrigéré', 'amb', 'sec'",
+        "therapeutic_class (char)",
+        "created_at",
+        "updated_at"
+      ],
+      "product": [
+        "id (PK)",
+        "product_tmpl_id (FK product.template.id)",
+        "barcode",
+        "default_code",
+        "attribute_value_ids (M2M product.attribute.value.id)",
+        "active (bool)",
+        "track_lot (bool)",
+        "track_serial (bool)",
+        "lead_time_days (int)",
+        "max_dispense_quantity (decimal)  -- qty max par patient",
+        "packaging_id (FK product.packaging.id)"
+      ],
+      "category": [
+        "id (PK)",
+        "name",
+        "parent_id (FK product.category.id)",
+        "category_risk_level (char)  -- ex: low/medium/high (médicaments sensibles)",
+        "created_at",
+        "updated_at"
+      ],
+      "attribute": [
+        "id (PK)",
+        "name",
+        "display_type",
+        "pharma_specific (bool)"
+      ],
+      "attribute.value": [
+        "id (PK)",
+        "attribute_id (FK product.attribute.id)",
+        "name",
+        "unit (char)  -- ex: mg, ml",
+        "controlled_dosage_flag (bool)"
+      ],
+      "product.attribute.value": [
+        "id (PK)",
+        "product_id (FK product.product.id)",
+        "attribute_value_id (FK product.attribute.value.id)",
+        "is_default_variant (bool)"
+      ],
+      "uom": [
+        "id (PK)",
+        "name",
+        "category_id (FK product.uom.category.id)",
+        "factor (decimal)  -- conversion vers unité de base",
+        "rounding (decimal)"
+      ],
+      "uom.category": ["id (PK)", "name", "base_unit_id (FK product.uom.id)"],
+      "brand": ["id (PK)", "name", "country_origin", "is_generic (bool)"],
+      "price.history": [
+        "id (PK)",
+        "product_tmpl_id (FK product.template.id)",
+        "price",
+        "start_date",
+        "end_date",
+        "reason_for_change",
+        "created_by (FK res.users.id)"
+      ],
+      "supplierinfo": [
+        "id (PK)",
+        "partner_id (FK res.partner.id)  -- fournisseur",
+        "product_tmpl_id (FK product.template.id)",
+        "price",
+        "min_qty",
+        "delay (int)  -- délai livraison en jours",
+        "lead_time (int)",
+        "preferred_supplier (bool)",
+        "cold_chain_required (bool)  -- si fournisseur exige chaîne du froid",
+        "expiration_margin_days (int)  -- min days before expiry at delivery",
+        "batch_tracking (bool)"
+      ],
+      "public.category": [
+        "id (PK)",
+        "name",
+        "seo_name",
+        "show_on_website (bool)",
+        "age_restriction (int|null)"
+      ],
+      "picking": [
+        "NOTE: model 'stock.picking' belongs to stock module; linked here for reference"
+      ],
+      "ir.rule": [
+        "NOTE: règles d'accès (ir.rule) appliquées sur product templates/variants selon groupes"
+      ]
+    }
+  ],
+  "stock": [
+    {
+      "location": [
+        "id (PK)",
+        "name",
+        "usage (selection: internal/supplier/customer/inventory/production)",
+        "parent_id (FK stock.location.id)",
+        "storage_condition (char)  -- 'cold','ambient','dry'",
+        "restricted_access (bool)  -- accès restreint pour substances contrôlées",
+        "company_id (FK res.company.id)"
+      ],
+      "quant": [
+        "id (PK)",
+        "product_id (FK product.product.id)",
+        "location_id (FK stock.location.id)",
+        "lot_id (FK stock.production.lot.id|null)",
+        "package_id (FK stock.quant.package.id|null)",
+        "quantity (decimal)",
+        "reserved_quantity (decimal)",
+        "incoming_quantity (decimal)",
+        "outgoing_quantity (decimal)",
+        "expiration_date (date|null)  -- propagation from lot",
+        "alert_threshold (decimal|null)  -- alerte rupture",
+        "last_updated"
+      ],
+      "move": [
+        "id (PK)",
+        "name",
+        "product_id (FK product.product.id)",
+        "product_uom_id (FK product.uom.id)",
+        "product_qty (decimal)",
+        "location_id (FK stock.location.id)  -- src",
+        "location_dest_id (FK stock.location.id)  -- dest",
+        "lot_id (FK stock.production.lot.id|null)",
+        "picking_id (FK stock.picking.id|null)",
+        "state (selection)",
+        "date_expected",
+        "date_done",
+        "reason (char)  -- 'sale','purchase','scrap','adjustment','prescription'",
+        "prescription_ref (char|null)"
+      ],
+      "picking": [
+        "id (PK)",
+        "name",
+        "origin (char|null)  -- ex PO/SO ref",
+        "partner_id (FK res.partner.id|null)",
+        "picking_type_id (FK stock.picking.type.id)",
+        "move_lines_count (int)",
+        "state",
+        "scheduled_date",
+        "done_date",
+        "supplier_invoice (FK account.move.id|null)",
+        "patient_order_ref (char|null)"
+      ],
+      "picking.type": [
+        "id (PK)",
+        "name",
+        "code (char)  -- 'incoming','outgoing','internal','scrap'",
+        "default_location_src_id (FK stock.location.id|null)",
+        "default_location_dest_id (FK stock.location.id|null)",
+        "company_id (FK res.company.id)"
+      ],
+      "warehouse": [
+        "id (PK)",
+        "name",
+        "code",
+        "company_id (FK res.company.id)",
+        "pharmacy_branch_id (FK res.company.id|null)",
+        "cold_chain_capacity (int|null)"
+      ],
+      "quant.package": [
+        "id (PK)",
+        "name",
+        "is_sealed (bool)",
+        "owner_partner_id (FK res.partner.id|null)",
+        "created_at"
+      ],
+      "production.lot": [
+        "id (PK)",
+        "name  -- lot/serial number",
+        "product_id (FK product.product.id)",
+        "manufacturing_date (date|null)",
+        "expiration_date (date|null)",
+        "recall_flag (bool)",
+        "supplier_lot_ref (char|null)",
+        "received_on (date|null)"
+      ],
+      "move.line": [
+        "id (PK)",
+        "move_id (FK stock.move.id)",
+        "product_id (FK product.product.id)",
+        "lot_id (FK stock.production.lot.id|null)",
+        "package_id (FK stock.quant.package.id|null)",
+        "qty_done (decimal)",
+        "result_package_id (FK stock.quant.package.id|null)",
+        "owner_id (FK res.partner.id|null)",
+        "location_id (FK stock.location.id)",
+        "location_dest_id (FK stock.location.id)"
+      ],
+      "ir.rule": [
+        "NOTE: règles d'accès pour emplacements (ex: accès frigo restreint à groupe_pharmacist)"
+      ],
+      "valuation.layer": [
+        "id (PK)",
+        "product_id (FK product.product.id)",
+        "stock_move_id (FK stock.move.id|null)",
+        "value (decimal)",
+        "quantity (decimal)",
+        "date"
+      ],
+      "scrap": [
+        "id (PK)",
+        "product_id (FK product.product.id)",
+        "location_id (FK stock.location.id)",
+        "lot_id (FK stock.production.lot.id|null)",
+        "quantity (decimal)",
+        "scrap_reason (char)  -- 'expiry','recall','damaged'",
+        "disposed_by (FK res.users.id|null)",
+        "date"
+      ],
+      "inventory": [
+        "id (PK)",
+        "name",
+        "location_id (FK stock.location.id|null)",
+        "inventory_type (char)  -- 'full','partial','controlled_substances'",
+        "performed_by (FK res.users.id|null)",
+        "date_start",
+        "date_end",
+        "state"
+      ],
+      "inventory.line": [
+        "id (PK)",
+        "inventory_id (FK stock.inventory.id)",
+        "product_id (FK product.product.id)",
+        "lot_id (FK stock.production.lot.id|null)",
+        "theoretical_qty (decimal)",
+        "counted_qty (decimal)",
+        "difference (decimal)",
+        "note"
+      ],
+      "request": [
+        "id (PK)",
+        "requester_id (FK res.users.id)",
+        "from_location_id (FK stock.location.id)",
+        "to_location_id (FK stock.location.id)",
+        "state",
+        "requested_date",
+        "approved_by (FK res.users.id|null)"
+      ],
+      "pack.operation": [
+        "id (PK)",
+        "picking_id (FK stock.picking.id)",
+        "product_id (FK product.product.id)",
+        "quantity (decimal)",
+        "package_id (FK stock.quant.package.id|null)"
+      ],
+      "quant.reserved": [
+        "id (PK)",
+        "quant_id (FK stock.quant.id)",
+        "reserved_for_model (char)  -- e.g. 'sale.order','prescription'",
+        "reserved_for_id (int)  -- id of record",
+        "quantity (decimal)",
+        "reserved_on (datetime)"
+      ],
+      "relocation": [
+        "id (PK)",
+        "move_id (FK stock.move.id)",
+        "from_location_id (FK stock.location.id)",
+        "to_location_id (FK stock.location.id)",
+        "scheduled_date",
+        "done_date",
+        "state"
+      ],
+      "route": [
+        "id (PK)",
+        "name",
+        "code",
+        "company_id (FK res.company.id)",
+        "rules (M2M stock.rule.id)"
+      ],
+      "propagate.rule": [
+        "id (PK)",
+        "name",
+        "source_rule_id (FK stock.rule.id)",
+        "target_rule_id (FK stock.rule.id)",
+        "active (bool)"
+      ],
+      "env_label": [
+        "id (PK)",
+        "label_type (char)  -- e.g. 'recyclable','biohazard'",
+        "applies_to (char)  -- product/package",
+        "content (text)"
+      ]
+    }
+  ],
+  "base": [
+    {
+      "partner": [
+        "id (PK)",
+        "name",
+        "is_company (bool)",
+        "company_type (char)",
+        "street",
+        "city",
+        "zip",
+        "country_id (FK res.country.id)",
+        "email",
+        "phone",
+        "mobile",
+        "supplier_rank (int)",
+        "customer_rank (int)",
+        "vat",
+        "is_patient (bool)",
+        "medical_info (text)  -- allergies, notes",
+        "emergency_contact (char|null)",
+        "insurance_provider (char|null)",
+        "created_at",
+        "updated_at"
+      ],
+      "company": [
+        "id (PK)",
+        "name",
+        "phone",
+        "address",
+        "pharmacy_license (char|null)",
+        "pharmacy_type (char)  -- 'officine','hôpital','grossiste'",
+        "regulatory_body (char|null)",
+        "cold_storage_capacity (int|null)",
+        "multi_branch (bool)"
+      ],
+      "users": [
+        "id (PK)",
+        "login",
+        "name",
+        "partner_id (FK res.partner.id|null)",
+        "is_active (bool)",
+        "last_login",
+        "groups (M2M res.groups.id)",
+        "role (char)  -- 'pharmacist','assistant','cashier','admin'",
+        "pharmacist_license (char|null)",
+        "shift_schedule (text|null)",
+        "phone"
+      ],
+      "country": ["id (PK)", "name", "code"],
+      "lang": ["id (PK)", "code", "name"],
+      "config": ["id (PK)", "key (char)", "value (text)"],
+      "currency": ["id (PK)", "name", "symbol", "rounding"],
+      "profile": ["NOTE: user profile / preferences (UI settings)"],
+      "actions": ["NOTE: server actions / automated actions metadata"],
+      "groups": [
+        "id (PK)",
+        "name",
+        "implied_ids (M2M res.groups.id)",
+        "category (char)"
+      ],
+      "country.state": ["id (PK)", "name", "country_id (FK res.country.id)"],
+      "ir.rule": [
+        "id (PK)",
+        "name",
+        "model_id (FK ir.model.id)",
+        "domain_force (text)  -- domain limiting records",
+        "groups (M2M res.groups.id)"
+      ],
+      "ir.sequence": [
+        "id (PK)",
+        "name",
+        "code",
+        "prefix",
+        "padding",
+        "next_number",
+        "company_id (FK res.company.id)"
+      ],
+      "ir.config_parameter": ["key (PK)", "value"],
+      "mail.thread": ["id (PK)", "model", "message_ids (M2M mail.message.id)"],
+      "mail.message": [
+        "id (PK)",
+        "subject",
+        "body",
+        "date",
+        "author_id (FK res.users.id|null)",
+        "record_model (char|null)",
+        "record_id (int|null)"
+      ],
+      "res.parent.bank": [
+        "id (PK)",
+        "partner_id (FK res.partner.id)",
+        "bank_id (FK res.bank.id)",
+        "acc_number",
+        "iban",
+        "bic"
+      ],
+      "res.bank": ["id (PK)", "name", "bic", "country_id (FK res.country.id)"]
+    }
+  ],
+  "base_address_city": [
+    {
+      "city": [
+        "id (PK)",
+        "name",
+        "zip",
+        "state_id (FK res.country.state.id)",
+        "country_id (FK res.country.id)"
+      ],
+      "country": ["id (PK)", "name", "code"],
+      "partner": [
+        "NOTE: res.partner references city_id FK base_address_city.city.id"
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "move": [
+        "id (PK)",
+        "name",
+        "date",
+        "ref",
+        "partner_id (FK res.partner.id)",
+        "journal_id (FK account.journal.id)",
+        "move_type (selection) -- 'out_invoice','in_invoice',etc.",
+        "amount_total (decimal)",
+        "state",
+        "pharmacy_branch_id (FK res.company.id|null)",
+        "drug_batch_id (FK stock.production.lot.id|null)",
+        "prescription_ref (char|null)"
+      ],
+      "move.line": [
+        "id (PK)",
+        "move_id (FK account.move.id)",
+        "account_id (FK account.account.id)",
+        "product_id (FK product.product.id|null)",
+        "debit (decimal)",
+        "credit (decimal)",
+        "balance (decimal)",
+        "tax_ids (M2M account.tax.id)",
+        "expiration_date (date|null)",
+        "cold_chain (bool|null)"
+      ],
+      "invoice": [
+        "NOTE: legacy model; modern Odoo uses account.move for invoices. Keep for compatibility if needed."
+      ],
+      "journal": [
+        "id (PK)",
+        "name",
+        "type (char)  -- 'sale','purchase','bank','cash','general'",
+        "company_id (FK res.company.id)"
+      ],
+      "account": [
+        "id (PK)",
+        "name",
+        "code",
+        "account_type_id (FK account.account.type.id)",
+        "reconcile (bool)"
+      ],
+      "account.type": ["id (PK)", "name", "code"],
+      "tax": [
+        "id (PK)",
+        "name",
+        "amount (decimal)",
+        "type_tax_use (selection 'sale'/'purchase')",
+        "tax_group_id (FK account.tax.group.id)",
+        "is_pharma_exempt (bool|null)"
+      ],
+      "tax.group": ["id (PK)", "name"],
+      "tax.template": ["id (PK)", "name", "amount", "type_tax_use"],
+      "fiscal.position": ["id (PK)", "name", "company_id (FK res.company.id)"],
+      "fiscal.position.tax": [
+        "id (PK)",
+        "fiscal_position_id (FK account.fiscal.position.id)",
+        "tax_src_id (FK account.tax.id)",
+        "tax_dest_id (FK account.tax.id)"
+      ],
+      "bank.statement": [
+        "id (PK)",
+        "name",
+        "journal_id (FK account.journal.id)",
+        "date",
+        "balance_start",
+        "balance_end"
+      ],
+      "bank.statement.line": [
+        "id (PK)",
+        "statement_id (FK account.bank.statement.id)",
+        "date",
+        "name",
+        "amount",
+        "journal_entry_id (FK account.move.id|null)"
+      ],
+      "payment": [
+        "id (PK)",
+        "partner_id (FK res.partner.id)",
+        "amount (decimal)",
+        "payment_date (date)",
+        "journal_id (FK account.journal.id)",
+        "payment_method (char)",
+        "health_insurance_provider (char|null)",
+        "reimbursement_ref (char|null)"
+      ],
+      "payment.register": [
+        "NOTE: helper / wizard model for registering payments"
+      ],
+      "asset": [
+        "id (PK)",
+        "name",
+        "acquisition_date",
+        "value (decimal)",
+        "method (char)  -- amortization",
+        "asset_category_id (FK account.asset.category.id)",
+        "company_id (FK res.company.id)"
+      ],
+      "asset.line": [
+        "id (PK)",
+        "asset_id (FK account.asset.id)",
+        "depreciation_date",
+        "amount (decimal)"
+      ],
+      "analytic.account": [
+        "id (PK)",
+        "name",
+        "code",
+        "company_id (FK res.company.id)"
+      ],
+      "payment.term": ["id (PK)", "name", "company_id (FK res.company.id)"],
+      "payment.term.line": [
+        "id (PK)",
+        "payment_term_id (FK account.payment.term.id)",
+        "sequence (int)",
+        "days (int)",
+        "option (char)  -- 'balance','percent'"
+      ],
+      "res.bank": ["id (PK)", "name", "bic", "country_id (FK res.country.id)"],
+      "bank": ["NOTE: alias/reserved for res.bank"],
+      "ir.rule": ["NOTE: access rules for accounting models"]
+    }
+  ],
+  "fournisseur/client": [
+    {
+      "res.partner": [
+        "id (PK)",
+        "name",
+        "is_company (bool)",
+        "supplier_rank (int)",
+        "customer_rank (int)",
+        "vat",
+        "payment_term_id (FK account.payment.term.id|null)",
+        "bank_account_ids (M2M res.partner.bank.id)",
+        "license_number (char|null)  -- fournisseur pharmaceutique",
+        "gmp_certification (bool|null)  -- bonnes pratiques fabrication",
+        "delivery_mode (char|null)  -- 'cold_truck','air','regular'",
+        "emergency_contact (char|null)",
+        "approved_drugs (text|null)  -- liste ou ref products"
+      ],
+      "res.partner.bank": [
+        "id (PK)",
+        "partner_id (FK res.partner.id)",
+        "bank_id (FK res.bank.id)",
+        "acc_number",
+        "iban",
+        "bic"
+      ],
+      "ir.rule": [
+        "NOTE: règles d'accès par partenaire (ex: accès données financières fournisseurs)"
+      ]
+    }
+  ],
+  "sale": [
+    {
+      "order": [
+        "id (PK)",
+        "name",
+        "partner_id (FK res.partner.id)  -- client",
+        "company_id (FK res.company.id)",
+        "order_line_ids (M2M sale.order.line.id)",
+        "date_order (datetime)",
+        "state (selection)",
+        "pricelist_id (FK product.pricelist.id|null)",
+        "amount_total (decimal)",
+        "pharmacy_branch_id (FK res.company.id|null)",
+        "prescription_required (bool)  -- if product is prescription-only",
+        "prescription_ref (char|null)"
+      ],
+      "order.line": [
+        "id (PK)",
+        "order_id (FK sale.order.id)",
+        "product_id (FK product.product.id)",
+        "product_uom_qty (decimal)",
+        "product_uom_id (FK product.uom.id)",
+        "price_unit (decimal)",
+        "tax_id (M2M account.tax.id)",
+        "lot_id (FK stock.production.lot.id|null)",
+        "insurance_provider (char|null)",
+        "reimbursement_rate (decimal|null)"
+      ],
+      "ir.rule": ["NOTE: rules for sales access per branch or role"]
+    }
+  ],
+  "purchase": [
+    {
+      "order": [
+        "id (PK)",
+        "name",
+        "partner_id (FK res.partner.id)  -- supplier",
+        "company_id (FK res.company.id)",
+        "order_line_ids (M2M purchase.order.line.id)",
+        "date_order (datetime)",
+        "state (selection)",
+        "origin (char|null)",
+        "amount_total (decimal)",
+        "expected_receipt_date (date|null)"
+      ],
+      "order.line": [
+        "id (PK)",
+        "order_id (FK purchase.order.id)",
+        "product_id (FK product.product.id)",
+        "product_qty (decimal)",
+        "product_uom (FK product.uom.id)",
+        "price_unit (decimal)",
+        "date_planned (date|null)",
+        "batch_number (char|null)",
+        "expiration_date (date|null)",
+        "cold_chain_required (bool|null)",
+        "supplier_note (text|null)"
+      ],
+      "ir.rule": ["NOTE: purchase rules for approvals, access per role"]
+    }
+  ]
+}
